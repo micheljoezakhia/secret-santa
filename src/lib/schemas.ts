@@ -34,9 +34,22 @@ export const enterSchema = z.object({
 export const adminSessionSchema = z.object({ key: z.string().min(10).max(100) });
 
 export const adminActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("addPlayers"), names: z.array(nameSchema).min(1).max(60) }),
+  z.object({
+    action: z.literal("addPlayers"),
+    names: z.array(nameSchema).min(1).max(60),
+    /** After the draw: slip them in (one envelope changes) or redraw everyone. */
+    placement: z.enum(["slip", "redraw"]).optional(),
+  }),
   z.object({ action: z.literal("renamePlayer"), playerId: z.string(), name: nameSchema }),
-  z.object({ action: z.literal("removePlayer"), playerId: z.string() }),
+  z.object({
+    action: z.literal("removePlayer"),
+    playerId: z.string(),
+    /** After the draw: hand their match to their Santa, or redraw everyone. */
+    placement: z.enum(["splice", "redraw"]).optional(),
+  }),
+  z.object({ action: z.literal("setExclusions"), pairs: z.array(z.tuple([z.string(), z.string()])).max(200) }),
+  z.object({ action: z.literal("setDrawStyle"), style: z.enum(["classic", "circle"]) }),
+  z.object({ action: z.literal("draw") }),
   z.object({ action: z.literal("resetPin"), playerId: z.string() }),
   z.object({
     action: z.literal("updateRoom"),

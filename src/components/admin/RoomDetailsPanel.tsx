@@ -5,7 +5,7 @@ import type { AdminAction } from "@/lib/schemas";
 import { CURRENCIES } from "@/lib/format";
 import type { RoomView } from "@/lib/types";
 
-export function RoomDetailsPanel({ room, act }: { room: RoomView; act: (a: AdminAction) => Promise<void> }) {
+export function RoomDetailsPanel({ room, act }: { room: RoomView; act: (a: AdminAction) => Promise<unknown> }) {
   const [name, setName] = useState(room.name);
   const [amount, setAmount] = useState(room.budget ? String(room.budget.amount) : "");
   const [currency, setCurrency] = useState(room.budget?.currency ?? "EUR");

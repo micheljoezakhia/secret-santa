@@ -13,9 +13,11 @@ export function GuestPanel({
   confirm,
   extraStatus,
   addNotice,
+  drawn = false,
 }: {
   players: AdminPlayerView[];
-  act: (a: AdminAction) => Promise<void>;
+  drawn?: boolean;
+  act: (a: AdminAction) => Promise<unknown>;
   confirm: (r: ConfirmRequest) => void;
   /** Optional extra status per guest (e.g. "opened their envelope"). */
   extraStatus?: (p: AdminPlayerView) => ReactNode;
@@ -123,14 +125,38 @@ export function GuestPanel({
                     onClick={() =>
                       confirm({
                         title: "Remove this guest?",
-                        body: (
+                        body: drawn ? (
+                          <>
+                            <strong className="text-ink">{p.name}</strong> will be taken off the guest list. Whoever was shopping for them gets {p.name}&apos;s match instead, and is told about it.
+                          </>
+                        ) : (
                           <>
                             <strong className="text-ink">{p.name}</strong> will be taken off the guest list.
                           </>
                         ),
                         confirmLabel: "Remove",
                         danger: true,
-                        onConfirm: () => act({ action: "removePlayer", playerId: p.id }),
+                        onConfirm: async () => {
+                          try {
+                            await act({ action: "removePlayer", playerId: p.id, placement: drawn ? "splice" : undefined });
+                          } catch (e) {
+                            if ((e as { status?: number }).status !== 409) throw e;
+                            // Couldn't hand the match over (e.g. they were in a pair of two): offer a redraw.
+                            window.setTimeout(
+                              () =>
+                                confirm({
+                                  title: "This needs a redraw",
+                                  body: <>{(e as Error).message} Remove them and redraw everyone? Nobody keeps their current giftee.</>,
+                                  confirmLabel: "Remove and redraw",
+                                  danger: true,
+                                  onConfirm: async () => {
+                                    await act({ action: "removePlayer", playerId: p.id, placement: "redraw" });
+                                  },
+                                }),
+                              0,
+                            );
+                          }
+                        },
                       })
                     }
                   >
@@ -155,7 +181,7 @@ export function GuestPanel({
             className="btn btn-wax mt-5"
             disabled={busy}
             onClick={async () => {
-              if (await run({ action: "addPlayers", names: adding })) setAdding([]);
+              if (await run({ action: "addPlayers", names: adding, placement: drawn ? "slip" : undefined })) setAdding([]);
             }}
           >
             Add {adding.length} {adding.length === 1 ? "guest" : "guests"} to the room

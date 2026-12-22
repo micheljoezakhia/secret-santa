@@ -8,6 +8,7 @@ import { ConfirmModal, type ConfirmRequest } from "@/components/ui/ConfirmModal"
 import { api, ApiFailure, forgetAdminKey, recallAdminKey, rememberAdminKey } from "@/lib/api";
 import type { AdminAction } from "@/lib/schemas";
 import type { AdminView } from "@/lib/types";
+import { DrawPanel } from "./DrawPanel";
 import { GuestPanel } from "./GuestPanel";
 import { RoomDetailsPanel } from "./RoomDetailsPanel";
 import { SharePanel } from "./SharePanel";
@@ -63,6 +64,7 @@ export function AdminDesk({ code }: { code: string }) {
     async (action: AdminAction) => {
       const data = await api<AdminView>(`/api/rooms/${code}/admin`, action);
       setState({ status: "ready", data });
+      return data;
     },
     [code],
   );
@@ -119,7 +121,7 @@ export function AdminDesk({ code }: { code: string }) {
             <div>
               <p className="font-semibold text-frost">Your room is ready.</p>
               <p className="mt-1 text-frost-dim">
-                Copy your organizer link from the panel on the right and keep it private. It&apos;s the only way to manage this room from another device.
+                Copy your organizer link from the Invite everyone panel and keep it private. It&apos;s the only way to manage this room from another device.
               </p>
             </div>
           </div>
@@ -127,7 +129,19 @@ export function AdminDesk({ code }: { code: string }) {
 
         <div className="mt-10 grid items-start gap-6 lg:grid-cols-[1fr_390px]">
           <div className="grid gap-6">
-            <GuestPanel players={data.players} act={act} confirm={setConfirm} />
+            <DrawPanel data={data} act={act} confirm={setConfirm} />
+            <GuestPanel
+              players={data.players}
+              act={act}
+              confirm={setConfirm}
+              drawn={!!data.room.draw}
+              extraStatus={data.room.draw ? (p) => (p.opened ? ", envelope opened" : ", envelope still sealed") : undefined}
+              addNotice={
+                data.room.draw
+                  ? "The draw has already happened. Each new guest is slipped in: one random person gets them as a new match (they'll be told), everyone else keeps theirs."
+                  : undefined
+              }
+            />
           </div>
           <div className="grid gap-6">
             <SharePanel code={code} roomName={data.room.name} />

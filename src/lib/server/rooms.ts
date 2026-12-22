@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { normalizeCode } from "@/lib/codes";
-import type { AdminView, Budget, PlayerView, RoomView } from "@/lib/types";
+import type { AdminView, Budget, MeView, PlayerView, RoomView } from "@/lib/types";
+import type { DrawStyle } from "./draw-engine";
+import type { DrawLogEntry, DrawRecord } from "./draws";
 import { HttpError } from "./http";
 import { newRoomCode, randomId, randomToken, safeEqual, sha256 } from "./secure";
 import { getStore } from "./store";
@@ -17,6 +19,10 @@ export type PlayerRecord = {
   pin: { salt: string; hash: string } | null;
   /** sha256 hashes of session tokens (one per signed-in device) */
   sessions: string[];
+  /** When they broke the seal on their current envelope. */
+  viewedAt: string | null;
+  /** Set when a late change gave them a new match. */
+  matchChangedAt: string | null;
 };
 
 export type RoomRecord = {
@@ -27,7 +33,25 @@ export type RoomRecord = {
   budget: Budget | null;
   note: string;
   players: PlayerRecord[];
+  /** Pairs of player ids who must not draw each other. */
+  exclusions: [string, string][];
+  drawStyle: DrawStyle;
+  draw: DrawRecord | null;
+  drawLog: DrawLogEntry[];
 };
+
+/** Fills fields added after a room was created, so older rooms keep working. */
+function normalize(room: RoomRecord): RoomRecord {
+  room.exclusions ??= [];
+  room.drawStyle ??= "classic";
+  room.draw ??= null;
+  room.drawLog ??= [];
+  for (const p of room.players) {
+    p.viewedAt ??= null;
+    p.matchChangedAt ??= null;
+  }
+  return room;
+}
 
 const key = (code: string) => `room:${code}`;
 
@@ -39,7 +63,7 @@ export function parseCode(raw: string): string {
 
 export async function loadRoom(code: string): Promise<RoomRecord | null> {
   const doc = await getStore().getDoc(key(code));
-  return doc ? (JSON.parse(doc.data) as RoomRecord) : null;
+  return doc ? normalize(JSON.parse(doc.data) as RoomRecord) : null;
 }
 
 export async function requireRoom(code: string): Promise<RoomRecord> {
@@ -49,7 +73,16 @@ export async function requireRoom(code: string): Promise<RoomRecord> {
 }
 
 export function newPlayer(name: string): PlayerRecord {
-  return { id: randomId(), name, addedAt: new Date().toISOString(), claimedAt: null, pin: null, sessions: [] };
+  return {
+    id: randomId(),
+    name,
+    addedAt: new Date().toISOString(),
+    claimedAt: null,
+    pin: null,
+    sessions: [],
+    viewedAt: null,
+    matchChangedAt: null,
+  };
 }
 
 export function cleanName(name: string): string {
@@ -84,6 +117,10 @@ export async function createRoom(input: {
       budget: input.budget,
       note: input.note,
       players: input.players.map(newPlayer),
+      exclusions: [],
+      drawStyle: "classic",
+      draw: null,
+      drawLog: [],
     };
     input.extra?.(room);
     if (await store.casDoc(key(code), 0, JSON.stringify(room), ROOM_TTL_SEC)) {
@@ -105,7 +142,7 @@ export async function mutateRoom<T>(
   for (let attempt = 0; attempt < 8; attempt++) {
     const doc = await store.getDoc(key(code));
     if (!doc) throw new HttpError(404, "No room uses that code. Check it with your organizer.");
-    const room = JSON.parse(doc.data) as RoomRecord;
+    const room = normalize(JSON.parse(doc.data) as RoomRecord);
     const result = await mutate(room);
     if (await store.casDoc(key(code), doc.v, JSON.stringify(room), ROOM_TTL_SEC)) {
       return { room, result };
@@ -184,8 +221,26 @@ export async function requireAdmin(room: RoomRecord) {
 
 /* ---------------- views ---------------- */
 
-export function playerView(p: PlayerRecord): PlayerView {
-  return { id: p.id, name: p.name, claimed: !!p.pin };
+export function playerView(p: PlayerRecord, room: RoomRecord): PlayerView {
+  return { id: p.id, name: p.name, claimed: !!p.pin, opened: !!room.draw && !!p.viewedAt };
+}
+
+function meView(room: RoomRecord, me: PlayerRecord): MeView {
+  const matchId = room.draw?.pairs[me.id];
+  const match = matchId ? room.players.find((p) => p.id === matchId) : undefined;
+  const opened = !!room.draw && !!me.viewedAt;
+  return {
+    id: me.id,
+    name: me.name,
+    envelope: !room.draw || !match ? "waiting" : opened ? "opened" : "sealed",
+    match: opened && match ? { id: match.id, name: match.name } : null,
+    matchChanged: !!me.matchChangedAt && !opened,
+  };
+}
+
+export function matchFor(room: RoomRecord, me: PlayerRecord) {
+  const matchId = room.draw?.pairs[me.id];
+  return matchId ? (room.players.find((p) => p.id === matchId) ?? null) : null;
 }
 
 export async function roomView(room: RoomRecord): Promise<RoomView> {
@@ -196,15 +251,19 @@ export async function roomView(room: RoomRecord): Promise<RoomView> {
     createdAt: room.createdAt,
     budget: room.budget,
     note: room.note,
-    players: room.players.map(playerView),
-    me: me ? { id: me.id, name: me.name } : null,
+    players: room.players.map((p) => playerView(p, room)),
+    me: me ? meView(room, me) : null,
     isAdmin: await isAdmin(room),
+    draw: room.draw ? { number: room.draw.number, at: room.draw.at, commitment: room.draw.commitment, style: room.draw.style } : null,
+    drawLog: room.drawLog,
   };
 }
 
 export async function adminView(room: RoomRecord): Promise<AdminView> {
   return {
     room: await roomView(room),
-    players: room.players.map((p) => ({ ...playerView(p), claimedAt: p.claimedAt })),
+    players: room.players.map((p) => ({ ...playerView(p, room), claimedAt: p.claimedAt })),
+    exclusions: room.exclusions,
+    drawStyle: room.drawStyle,
   };
 }

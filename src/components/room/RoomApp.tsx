@@ -11,8 +11,11 @@ import { formatMoment } from "@/lib/dates";
 import { formatBudget } from "@/lib/format";
 import type { RoomView } from "@/lib/types";
 import { DatesCard } from "./Countdown";
+import { GiftTally } from "./GiftTally";
+import { MatchCard, SantaProgress } from "./MatchCard";
 import { useRoom } from "./useRoom";
 import { WhoAreYou } from "./WhoAreYou";
+import { WishlistEditor } from "./WishlistEditor";
 
 export function RoomApp({ code }: { code: string }) {
   const { state, reload, setView } = useRoom(code);
@@ -156,9 +159,18 @@ function PlayerHome({ view, onView }: { view: RoomView; onView: (v: RoomView) =>
             }
           />
         </div>
+        {me.match ? (
+          <div className="mt-12">
+            <MatchCard view={view} onView={onView} />
+          </div>
+        ) : null}
+        <div className="mt-12">
+          <WishlistEditor view={view} onView={onView} />
+        </div>
       </section>
 
       <aside className="grid content-start gap-10">
+        <SantaProgress view={view} />
         <DatesCard view={view} />
         <div>
           <h3 className="display text-[1.8rem] text-frost">Who&apos;s here</h3>
@@ -178,6 +190,7 @@ function PlayerHome({ view, onView }: { view: RoomView; onView: (v: RoomView) =>
               </li>
             ))}
           </ul>
+          {view.giftProgress ? <GiftTally className="mt-4" progress={view.giftProgress} total={view.players.length} /> : null}
         </div>
       </aside>
     </div>

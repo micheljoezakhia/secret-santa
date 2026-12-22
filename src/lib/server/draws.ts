@@ -89,6 +89,7 @@ export async function performDraw(room: RoomRecord, note: string): Promise<Histo
   for (const p of room.players) {
     p.viewedAt = null;
     p.matchChangedAt = null;
+    p.gift = null;
   }
   return {
     group,
@@ -115,6 +116,7 @@ export function slipIn(room: RoomRecord, newcomerId: string, newcomerName: strin
   if (changed) {
     changed.viewedAt = null;
     changed.matchChangedAt = new Date().toISOString();
+    changed.gift = null;
   }
   const d = room.draw;
   room.draw = seal(room, d.number, res.pairs, d.style, d.repeats);
@@ -132,6 +134,7 @@ export function spliceOut(room: RoomRecord, leavingId: string, leavingName: stri
   if (changed) {
     changed.viewedAt = null;
     changed.matchChangedAt = new Date().toISOString();
+    changed.gift = null;
   }
   const d = room.draw;
   room.draw = seal(room, d.number, res.pairs, d.style, d.repeats);

@@ -13,6 +13,7 @@ import type { RoomView } from "@/lib/types";
 import { DatesCard } from "./Countdown";
 import { GiftTally } from "./GiftTally";
 import { MatchCard, SantaProgress } from "./MatchCard";
+import { SantaMail } from "./SantaMail";
 import { useRoom } from "./useRoom";
 import { WhoAreYou } from "./WhoAreYou";
 import { WishlistEditor } from "./WishlistEditor";
@@ -162,6 +163,11 @@ function PlayerHome({ view, onView }: { view: RoomView; onView: (v: RoomView) =>
         {me.match ? (
           <div className="mt-12">
             <MatchCard view={view} onView={onView} />
+          </div>
+        ) : null}
+        {view.draw ? (
+          <div className="mt-12">
+            <SantaMail key={view.draw.number} view={view} />
           </div>
         ) : null}
         <div className="mt-12">

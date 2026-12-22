@@ -17,12 +17,27 @@ export const budgetSchema = z
   })
   .nullable();
 
+const isoDate = z
+  .string()
+  .refine((v) => !Number.isNaN(Date.parse(v)), "That date isn't valid.")
+  .nullable();
+
+export const datesSchema = z
+  .object({ drawAt: isoDate, exchangeAt: isoDate, endsAt: isoDate })
+  .refine((d) => !d.exchangeAt || !d.endsAt || Date.parse(d.endsAt) >= Date.parse(d.exchangeAt), {
+    message: "Secret Santa should end on or after the gift swap.",
+  })
+  .refine((d) => !d.drawAt || !d.exchangeAt || Date.parse(d.drawAt) < Date.parse(d.exchangeAt), {
+    message: "The automatic draw has to happen before the gift swap.",
+  });
+
 export const pinSchema = z.string().regex(/^\d{4,8}$/, "PINs are 4 to 8 digits.");
 
 export const createRoomSchema = z.object({
   name: roomNameSchema,
   budget: budgetSchema.default(null),
   note: z.string().max(400).default(""),
+  dates: datesSchema.default({ drawAt: null, exchangeAt: null, endsAt: null }),
   players: z.array(nameSchema).min(2, "Add at least two guests.").max(60, "A room can hold up to 60 guests."),
 });
 
@@ -50,6 +65,7 @@ export const adminActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("setExclusions"), pairs: z.array(z.tuple([z.string(), z.string()])).max(200) }),
   z.object({ action: z.literal("setDrawStyle"), style: z.enum(["classic", "circle"]) }),
   z.object({ action: z.literal("draw") }),
+  z.object({ action: z.literal("setDates"), dates: datesSchema }),
   z.object({ action: z.literal("resetPin"), playerId: z.string() }),
   z.object({
     action: z.literal("updateRoom"),

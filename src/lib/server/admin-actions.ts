@@ -91,6 +91,10 @@ export async function applyAdminAction(room: RoomRecord, action: AdminAction): P
       room.drawStyle = action.style;
       return null;
     }
+    case "setDates": {
+      room.dates = action.dates;
+      return null;
+    }
     case "draw": {
       return performDraw(room, room.draw ? "Redrawn by the organizer" : "First draw");
     }

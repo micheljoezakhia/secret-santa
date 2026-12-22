@@ -137,3 +137,8 @@ export function spliceOut(room: RoomRecord, leavingId: string, leavingName: stri
   room.draw = seal(room, d.number, res.pairs, d.style, d.repeats);
   room.drawLog.push({ number: d.number, at: room.draw.at, commitment: room.draw.commitment, note: `${leavingName} left after the draw` });
 }
+
+/** True when a scheduled automatic draw is due. */
+export function autoDrawDue(room: RoomRecord, now = Date.now()) {
+  return !room.draw && !!room.dates.drawAt && Date.parse(room.dates.drawAt) <= now && room.players.length >= 3;
+}

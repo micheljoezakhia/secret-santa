@@ -1,13 +1,15 @@
 import { adminActionSchema } from "@/lib/schemas";
 import { applyAdminAction } from "@/lib/server/admin-actions";
 import { saveHistory } from "@/lib/server/draws";
+import { loadRoomFresh } from "@/lib/server/load";
 import { readJson, route } from "@/lib/server/http";
 import { adminView, mutateRoom, parseCode, requireAdmin, requireRoom } from "@/lib/server/rooms";
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/rooms/[code]/admin">) {
   return route(async () => {
-    const room = await requireRoom(parseCode((await ctx.params).code));
-    await requireAdmin(room);
+    const code = parseCode((await ctx.params).code);
+    await requireAdmin(await requireRoom(code));
+    const room = (await loadRoomFresh(code)) ?? (await requireRoom(code));
     return Response.json(await adminView(room), { headers: { "Cache-Control": "no-store" } });
   });
 }

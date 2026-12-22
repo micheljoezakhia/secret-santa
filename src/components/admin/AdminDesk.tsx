@@ -8,6 +8,7 @@ import { ConfirmModal, type ConfirmRequest } from "@/components/ui/ConfirmModal"
 import { api, ApiFailure, forgetAdminKey, recallAdminKey, rememberAdminKey } from "@/lib/api";
 import type { AdminAction } from "@/lib/schemas";
 import type { AdminView } from "@/lib/types";
+import { DatesPanel } from "./DatesPanel";
 import { DrawPanel } from "./DrawPanel";
 import { GuestPanel } from "./GuestPanel";
 import { RoomDetailsPanel } from "./RoomDetailsPanel";
@@ -145,6 +146,7 @@ export function AdminDesk({ code }: { code: string }) {
           </div>
           <div className="grid gap-6">
             <SharePanel code={code} roomName={data.room.name} />
+            <DatesPanel key={`dates-${data.room.code}`} dates={data.room.dates} drawn={!!data.room.draw} act={act} />
             <RoomDetailsPanel key={data.room.code} room={data.room} act={act} />
           </div>
         </div>

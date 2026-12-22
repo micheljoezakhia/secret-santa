@@ -7,8 +7,10 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SealedEnvelope } from "@/components/postal/SealedEnvelope";
 import { Stamp } from "@/components/postal/Stamp";
 import { api } from "@/lib/api";
+import { formatMoment } from "@/lib/dates";
 import { formatBudget } from "@/lib/format";
 import type { RoomView } from "@/lib/types";
+import { DatesCard } from "./Countdown";
 import { useRoom } from "./useRoom";
 import { WhoAreYou } from "./WhoAreYou";
 
@@ -91,6 +93,9 @@ function RoomTitle({ view }: { view: RoomView }) {
         <div className="mt-4 flex flex-wrap gap-2 text-sm">
           <span className="rounded-full bg-frost/5 px-3 py-1.5 text-frost ring-1 ring-frost/15">{view.players.length} guests</span>
           {budget ? <span className="rounded-full bg-frost/5 px-3 py-1.5 text-frost ring-1 ring-frost/15">Budget {budget}</span> : null}
+          {view.dates.exchangeAt ? (
+            <span className="rounded-full bg-frost/5 px-3 py-1.5 text-frost ring-1 ring-frost/15">Swap {formatMoment(view.dates.exchangeAt, false)}</span>
+          ) : null}
         </div>
       </div>
       {view.note ? (
@@ -126,7 +131,15 @@ function PlayerHome({ view, onView }: { view: RoomView; onView: (v: RoomView) =>
             sealMark={me.name.trim()[0]?.toUpperCase() ?? "S"}
             disabled={waiting}
             initiallyOpen={me.envelope === "opened"}
-            hint={waiting ? <p className="text-frost-dim">Your envelope gets sealed when the organizer runs the draw.</p> : undefined}
+            hint={
+              waiting ? (
+                <p className="text-frost-dim">
+                  {view.dates.drawAt
+                    ? `Your envelope gets sealed automatically on ${formatMoment(view.dates.drawAt)}, or sooner if the organizer runs the draw.`
+                    : "Your envelope gets sealed when the organizer runs the draw."}
+                </p>
+              ) : undefined
+            }
             corner={<Stamp className="w-[64px] rotate-[5deg]" icon={<TreeEvergreenIcon size={18} weight="fill" />} value="25" />}
             onOpen={async () => {
               const next = await api<RoomView>(`/api/rooms/${view.code}/me`, { action: "open" });
@@ -145,24 +158,27 @@ function PlayerHome({ view, onView }: { view: RoomView; onView: (v: RoomView) =>
         </div>
       </section>
 
-      <aside>
-        <h3 className="display text-[1.8rem] text-frost">Who&apos;s here</h3>
-        <p className="mt-1 text-sm text-frost-dim">
-          {joined} of {view.players.length} have locked their name
-        </p>
-        <ul className="mt-5 grid gap-2">
-          {view.players.map((p) => (
-            <li key={p.id} className="flex items-center justify-between rounded-xl bg-frost/[0.04] px-4 py-3 ring-1 ring-frost/10">
-              <span className={p.id === me.id ? "font-semibold text-frost" : "text-frost"}>
-                {p.name}
-                {p.id === me.id ? <span className="ml-2 text-xs text-gold">you</span> : null}
-              </span>
-              <span className="text-xs text-frost-dim">
-                {view.draw ? (p.opened ? "Opened" : p.claimed ? "Sealed" : "Not joined") : p.claimed ? "Joined" : "Not yet"}
-              </span>
-            </li>
-          ))}
-        </ul>
+      <aside className="grid content-start gap-10">
+        <DatesCard view={view} />
+        <div>
+          <h3 className="display text-[1.8rem] text-frost">Who&apos;s here</h3>
+          <p className="mt-1 text-sm text-frost-dim">
+            {joined} of {view.players.length} have locked their name
+          </p>
+          <ul className="mt-5 grid gap-2">
+            {view.players.map((p) => (
+              <li key={p.id} className="flex items-center justify-between rounded-xl bg-frost/[0.04] px-4 py-3 ring-1 ring-frost/10">
+                <span className={p.id === me.id ? "font-semibold text-frost" : "text-frost"}>
+                  {p.name}
+                  {p.id === me.id ? <span className="ml-2 text-xs text-gold">you</span> : null}
+                </span>
+                <span className="text-xs text-frost-dim">
+                  {view.draw ? (p.opened ? "Opened" : p.claimed ? "Sealed" : "Not joined") : p.claimed ? "Joined" : "Not yet"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </aside>
     </div>
   );

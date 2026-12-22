@@ -2,6 +2,16 @@
 
 export type Budget = { amount: number; currency: string };
 
+/** All ISO timestamps (UTC). Any of them can be unset. */
+export type RoomDates = {
+  /** Optional: the draw runs by itself at this time. */
+  drawAt: string | null;
+  /** When gifts are exchanged. */
+  exchangeAt: string | null;
+  /** When Secret Santa ends and everything is revealed. */
+  endsAt: string | null;
+};
+
 export type DrawStyle = "classic" | "circle";
 
 export type PlayerView = {
@@ -35,6 +45,7 @@ export type RoomView = {
   createdAt: string;
   budget: Budget | null;
   note: string;
+  dates: RoomDates;
   players: PlayerView[];
   me: MeView | null;
   isAdmin: boolean;

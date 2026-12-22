@@ -57,6 +57,7 @@ export const meActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("open") }),
   z.object({ action: z.literal("setWishes"), wishes: wishesSchema }),
   z.object({ action: z.literal("setGift"), status: z.enum(["bought", "wrapped", "given"]).nullable() }),
+  z.object({ action: z.literal("guess"), playerId: z.string().max(40).nullable() }),
 ]);
 
 export const pinSchema = z.string().regex(/^\d{4,8}$/, "PINs are 4 to 8 digits.");
@@ -93,6 +94,7 @@ export const adminActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("setExclusions"), pairs: z.array(z.tuple([z.string(), z.string()])).max(200) }),
   z.object({ action: z.literal("setDrawStyle"), style: z.enum(["classic", "circle"]) }),
   z.object({ action: z.literal("draw") }),
+  z.object({ action: z.literal("reveal") }),
   z.object({ action: z.literal("setDates"), dates: datesSchema }),
   z.object({ action: z.literal("resetPin"), playerId: z.string() }),
   z.object({

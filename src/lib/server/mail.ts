@@ -34,7 +34,7 @@ export async function mailView(room: RoomRecord, me: PlayerRecord): Promise<Mail
   const santa = santaOf(room, me);
   return {
     toGiftee: match ? { name: match.name, messages: await read(threadKey(room, me.id, match.id), "santa") } : null,
-    fromSanta: santa ? { messages: await read(threadKey(room, santa.id, me.id), "giftee") } : null,
+    fromSanta: santa ? { messages: await read(threadKey(room, santa.id, me.id), "giftee"), name: room.revealedAt ? santa.name : null } : null,
   };
 }
 

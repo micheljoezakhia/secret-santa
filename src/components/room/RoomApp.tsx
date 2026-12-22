@@ -12,7 +12,9 @@ import { formatBudget } from "@/lib/format";
 import type { RoomView } from "@/lib/types";
 import { DatesCard } from "./Countdown";
 import { GiftTally } from "./GiftTally";
+import { GuessCard } from "./GuessCard";
 import { MatchCard, SantaProgress } from "./MatchCard";
+import { RevealSection } from "./RevealSection";
 import { SantaMail } from "./SantaMail";
 import { useRoom } from "./useRoom";
 import { WhoAreYou } from "./WhoAreYou";
@@ -80,6 +82,8 @@ export function RoomApp({ code }: { code: string }) {
             </span>
           </Link>
         ) : null}
+
+        {view.reveal && view.draw ? <RevealSection view={view} /> : null}
 
         {view.me ? <PlayerHome view={view} onView={setView} /> : <WhoAreYou view={view} onEntered={() => void reload()} />}
       </main>
@@ -177,6 +181,7 @@ function PlayerHome({ view, onView }: { view: RoomView; onView: (v: RoomView) =>
 
       <aside className="grid content-start gap-10">
         <SantaProgress view={view} />
+        <GuessCard view={view} onView={onView} />
         <DatesCard view={view} />
         <div>
           <h3 className="display text-[1.8rem] text-frost">Who&apos;s here</h3>

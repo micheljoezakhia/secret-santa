@@ -32,6 +32,13 @@ export async function POST(req: Request, ctx: RouteContext<"/api/rooms/[code]/me
           if (!player.viewedAt) throw new HttpError(409, "Open your envelope first.");
           player.gift = body.status;
           return;
+        case "guess":
+          if (!room.draw) throw new HttpError(409, "Wait for the draw before guessing.");
+          if (room.revealedAt) throw new HttpError(409, "The reveal has happened, so guesses are locked.");
+          if (body.playerId === player.id) throw new HttpError(400, "You can't be your own Santa.");
+          if (body.playerId && !room.players.some((p) => p.id === body.playerId)) throw new HttpError(400, "That guest isn't in this room anymore.");
+          player.guess = body.playerId;
+          return;
       }
     });
     return Response.json(await roomView(room));

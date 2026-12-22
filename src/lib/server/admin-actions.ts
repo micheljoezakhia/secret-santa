@@ -2,7 +2,7 @@ import type { AdminAction } from "@/lib/schemas";
 import { isDrawPossible } from "./draw-engine";
 import { performDraw, slipIn, spliceOut, type HistoryWrite } from "./draws";
 import { HttpError } from "./http";
-import { assertUniqueNames, MAX_PLAYERS, newPlayer, type RoomRecord } from "./rooms";
+import { assertNotRevealed, assertUniqueNames, MAX_PLAYERS, newPlayer, type RoomRecord } from "./rooms";
 
 function findPlayer(room: RoomRecord, id: string) {
   const p = room.players.find((x) => x.id === id);
@@ -17,6 +17,7 @@ function findPlayer(room: RoomRecord, id: string) {
 export async function applyAdminAction(room: RoomRecord, action: AdminAction): Promise<HistoryWrite | null> {
   switch (action.action) {
     case "addPlayers": {
+      if (room.draw) assertNotRevealed(room);
       if (room.players.length + action.names.length > MAX_PLAYERS) {
         throw new HttpError(400, `A room can hold up to ${MAX_PLAYERS} guests.`);
       }
@@ -38,6 +39,7 @@ export async function applyAdminAction(room: RoomRecord, action: AdminAction): P
     }
     case "removePlayer": {
       const p = findPlayer(room, action.playerId);
+      if (room.draw) assertNotRevealed(room);
       if (room.draw) {
         if (room.players.length - 1 < 3) throw new HttpError(400, "A drawn room needs at least three guests.");
         if (action.placement !== "redraw") spliceOut(room, p.id, p.name);
@@ -67,6 +69,7 @@ export async function applyAdminAction(room: RoomRecord, action: AdminAction): P
       return null;
     }
     case "setExclusions": {
+      assertNotRevealed(room);
       const ids = new Set(room.players.map((p) => p.id));
       const seen = new Set<string>();
       const pairs: [string, string][] = [];
@@ -85,6 +88,7 @@ export async function applyAdminAction(room: RoomRecord, action: AdminAction): P
       return null;
     }
     case "setDrawStyle": {
+      assertNotRevealed(room);
       if (!isDrawPossible(room.players.map((p) => p.id), room.exclusions, action.style)) {
         throw new HttpError(400, "One big circle isn't possible with the current keep-apart rules.");
       }
@@ -96,7 +100,13 @@ export async function applyAdminAction(room: RoomRecord, action: AdminAction): P
       return null;
     }
     case "draw": {
+      assertNotRevealed(room);
       return performDraw(room, room.draw ? "Redrawn by the organizer" : "First draw");
+    }
+    case "reveal": {
+      if (!room.draw) throw new HttpError(409, "There's nothing to reveal before the draw.");
+      room.revealedAt ??= new Date().toISOString();
+      return null;
     }
   }
 }

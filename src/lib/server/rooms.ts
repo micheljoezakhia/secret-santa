@@ -27,6 +27,8 @@ export type PlayerRecord = {
   wishes: Wish[];
   /** Progress on the gift they are giving (reset when their match changes). */
   gift: GiftStatus | null;
+  /** Who they think their Santa is (player id), hidden until the reveal. */
+  guess: string | null;
 };
 
 export type RoomRecord = {
@@ -43,6 +45,8 @@ export type RoomRecord = {
   drawStyle: DrawStyle;
   draw: DrawRecord | null;
   drawLog: DrawLogEntry[];
+  /** Set once Secret Santa has ended and the draw is public. Final. */
+  revealedAt: string | null;
 };
 
 /** Fills fields added after a room was created, so older rooms keep working. */
@@ -52,11 +56,13 @@ function normalize(room: RoomRecord): RoomRecord {
   room.drawStyle ??= "classic";
   room.draw ??= null;
   room.drawLog ??= [];
+  room.revealedAt ??= null;
   for (const p of room.players) {
     p.viewedAt ??= null;
     p.matchChangedAt ??= null;
     p.wishes ??= [];
     p.gift ??= null;
+    p.guess ??= null;
   }
   return room;
 }
@@ -92,6 +98,7 @@ export function newPlayer(name: string): PlayerRecord {
     matchChangedAt: null,
     wishes: [],
     gift: null,
+    guess: null,
   };
 }
 
@@ -133,6 +140,7 @@ export async function createRoom(input: {
       drawStyle: "classic",
       draw: null,
       drawLog: [],
+      revealedAt: null,
     };
     input.extra?.(room);
     if (await store.casDoc(key(code), 0, JSON.stringify(room), ROOM_TTL_SEC)) {
@@ -241,7 +249,7 @@ function meView(room: RoomRecord, me: PlayerRecord): MeView {
   const matchId = room.draw?.pairs[me.id];
   const match = matchId ? room.players.find((p) => p.id === matchId) : undefined;
   const opened = !!room.draw && !!me.viewedAt;
-  const santaId = room.draw ? Object.keys(room.draw.pairs).find((giver) => room.draw!.pairs[giver] === me.id) : undefined;
+  const santaId = santaIdOf(room, me.id);
   const santa = santaId ? room.players.find((p) => p.id === santaId) : undefined;
   return {
     id: me.id,
@@ -252,7 +260,14 @@ function meView(room: RoomRecord, me: PlayerRecord): MeView {
     wishes: me.wishes,
     gift: match ? me.gift : null,
     santaGift: santa?.gift ?? null,
+    guess: me.guess,
   };
+}
+
+/** The giver who drew this player in the current draw. */
+export function santaIdOf(room: RoomRecord, playerId: string): string | null {
+  if (!room.draw) return null;
+  return Object.keys(room.draw.pairs).find((giver) => room.draw!.pairs[giver] === playerId) ?? null;
 }
 
 export function matchFor(room: RoomRecord, me: PlayerRecord) {
@@ -275,7 +290,22 @@ export async function roomView(room: RoomRecord): Promise<RoomView> {
     draw: room.draw ? { number: room.draw.number, at: room.draw.at, commitment: room.draw.commitment, style: room.draw.style } : null,
     drawLog: room.drawLog,
     giftProgress: room.draw ? giftProgress(room) : null,
+    reveal:
+      room.revealedAt && room.draw
+        ? {
+            at: room.revealedAt,
+            salt: room.draw.salt,
+            pairs: Object.entries(room.draw.pairs),
+            guesses: room.players
+              .filter((p) => p.guess)
+              .map((p) => ({ playerId: p.id, guessId: p.guess!, correct: santaIdOf(room, p.id) === p.guess })),
+          }
+        : null,
   };
+}
+
+export function assertNotRevealed(room: RoomRecord) {
+  if (room.revealedAt) throw new HttpError(409, "This Secret Santa has ended and the draw is public. Start a new room for another round.");
 }
 
 const GIFT_ORDER: GiftStatus[] = ["bought", "wrapped", "given"];

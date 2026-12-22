@@ -43,13 +43,30 @@ redis.call('EXPIRE', KEYS[1], tonumber(ARGV[3]))
 return 1
 `;
 
-class RedisStore implements Store {
+/**
+ * HMGET comes back as a plain [d, v] list because the client runs with
+ * automaticDeserialization off (room JSON must stay a string). With it on,
+ * the client returns a { d, v } record, so both shapes are read.
+ */
+export function readDocFields(raw: unknown): { data: string; v: number } | null {
+  let d: unknown = null;
+  let v: unknown = null;
+  if (Array.isArray(raw)) {
+    [d, v] = raw;
+  } else if (raw && typeof raw === "object") {
+    ({ d = null, v = null } = raw as { d?: unknown; v?: unknown });
+  }
+  if (d == null || v == null) return null;
+  const version = Number(v);
+  if (!Number.isFinite(version)) return null;
+  return { data: String(d), v: version };
+}
+
+export class RedisStore implements Store {
   constructor(private redis: Redis) {}
 
   async getDoc(key: string) {
-    const res = (await this.redis.hmget(key, "d", "v")) as Record<string, string | null> | null;
-    if (!res || res.d == null || res.v == null) return null;
-    return { data: String(res.d), v: Number(res.v) };
+    return readDocFields(await this.redis.hmget(key, "d", "v"));
   }
 
   async casDoc(key: string, expectedV: number, data: string, ttlSec: number) {
@@ -148,11 +165,15 @@ class MemoryStore implements Store {
   }
 }
 
+export function createRedisClient(url: string, token: string): Redis {
+  return new Redis({ url, token, automaticDeserialization: false });
+}
+
 function redisFromEnv(): Redis | null {
   const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) return null;
-  return new Redis({ url, token, automaticDeserialization: false });
+  return createRedisClient(url, token);
 }
 
 export class StoreNotConfiguredError extends Error {

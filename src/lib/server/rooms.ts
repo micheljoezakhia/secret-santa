@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { normalizeCode } from "@/lib/codes";
-import type { AdminView, Budget, MeView, PlayerView, RoomDates, RoomView } from "@/lib/types";
+import type { AdminView, Budget, GiftProgress, GiftStatus, MeView, PlayerView, RoomDates, RoomView, Wish } from "@/lib/types";
 import type { DrawStyle } from "./draw-engine";
 import type { DrawLogEntry, DrawRecord } from "./draws";
 import { HttpError } from "./http";
@@ -23,6 +23,10 @@ export type PlayerRecord = {
   viewedAt: string | null;
   /** Set when a late change gave them a new match. */
   matchChangedAt: string | null;
+  /** Their wishlist; only the person who draws them can read it. */
+  wishes: Wish[];
+  /** Progress on the gift they are giving (reset when their match changes). */
+  gift: GiftStatus | null;
 };
 
 export type RoomRecord = {
@@ -51,6 +55,8 @@ function normalize(room: RoomRecord): RoomRecord {
   for (const p of room.players) {
     p.viewedAt ??= null;
     p.matchChangedAt ??= null;
+    p.wishes ??= [];
+    p.gift ??= null;
   }
   return room;
 }
@@ -84,6 +90,8 @@ export function newPlayer(name: string): PlayerRecord {
     sessions: [],
     viewedAt: null,
     matchChangedAt: null,
+    wishes: [],
+    gift: null,
   };
 }
 
@@ -233,12 +241,17 @@ function meView(room: RoomRecord, me: PlayerRecord): MeView {
   const matchId = room.draw?.pairs[me.id];
   const match = matchId ? room.players.find((p) => p.id === matchId) : undefined;
   const opened = !!room.draw && !!me.viewedAt;
+  const santaId = room.draw ? Object.keys(room.draw.pairs).find((giver) => room.draw!.pairs[giver] === me.id) : undefined;
+  const santa = santaId ? room.players.find((p) => p.id === santaId) : undefined;
   return {
     id: me.id,
     name: me.name,
     envelope: !room.draw || !match ? "waiting" : opened ? "opened" : "sealed",
-    match: opened && match ? { id: match.id, name: match.name } : null,
+    match: opened && match ? { id: match.id, name: match.name, wishes: match.wishes } : null,
     matchChanged: !!me.matchChangedAt && !opened,
+    wishes: me.wishes,
+    gift: match ? me.gift : null,
+    santaGift: santa?.gift ?? null,
   };
 }
 
@@ -261,7 +274,16 @@ export async function roomView(room: RoomRecord): Promise<RoomView> {
     isAdmin: await isAdmin(room),
     draw: room.draw ? { number: room.draw.number, at: room.draw.at, commitment: room.draw.commitment, style: room.draw.style } : null,
     drawLog: room.drawLog,
+    giftProgress: room.draw ? giftProgress(room) : null,
   };
+}
+
+const GIFT_ORDER: GiftStatus[] = ["bought", "wrapped", "given"];
+
+function giftProgress(room: RoomRecord): GiftProgress {
+  const reached = (step: GiftStatus) =>
+    room.players.filter((p) => p.gift && room.draw!.pairs[p.id] && GIFT_ORDER.indexOf(p.gift) >= GIFT_ORDER.indexOf(step)).length;
+  return { bought: reached("bought"), wrapped: reached("wrapped"), given: reached("given") };
 }
 
 export async function adminView(room: RoomRecord): Promise<AdminView> {

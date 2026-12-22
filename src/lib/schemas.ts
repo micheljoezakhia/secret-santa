@@ -31,6 +31,34 @@ export const datesSchema = z
     message: "The automatic draw has to happen before the gift swap.",
   });
 
+const httpUrl = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((v) => {
+    try {
+      const u = new URL(v);
+      return u.protocol === "https:" || u.protocol === "http:";
+    } catch {
+      return false;
+    }
+  }, "Links need to start with https://");
+
+export const wishesSchema = z
+  .array(
+    z.object({
+      text: z.string().trim().min(1, "Write something for each wish.").max(120, "Keep each wish under 120 characters."),
+      link: httpUrl.nullable().default(null),
+    }),
+  )
+  .max(8, "Up to 8 wishes.");
+
+export const meActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("open") }),
+  z.object({ action: z.literal("setWishes"), wishes: wishesSchema }),
+  z.object({ action: z.literal("setGift"), status: z.enum(["bought", "wrapped", "given"]).nullable() }),
+]);
+
 export const pinSchema = z.string().regex(/^\d{4,8}$/, "PINs are 4 to 8 digits.");
 
 export const createRoomSchema = z.object({

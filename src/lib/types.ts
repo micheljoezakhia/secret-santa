@@ -14,6 +14,17 @@ export type RoomDates = {
 
 export type DrawStyle = "classic" | "circle";
 
+/** One line of a wishlist, with an optional shop or inspiration link. */
+export type Wish = { text: string; link: string | null };
+
+/** How far a Santa is with their gift. */
+export type GiftStatus = "bought" | "wrapped" | "given";
+export const GIFT_STEPS: { id: GiftStatus; label: string; done: string }[] = [
+  { id: "bought", label: "Bought", done: "has bought your gift" },
+  { id: "wrapped", label: "Wrapped", done: "has wrapped your gift" },
+  { id: "given", label: "Handed over", done: "has handed over your gift" },
+];
+
 export type PlayerView = {
   id: string;
   name: string;
@@ -26,14 +37,27 @@ export type AdminPlayerView = PlayerView & {
   claimedAt: string | null;
 };
 
+/**
+ * How many guests have reached each gift step (counting later steps too).
+ * Only totals: per-guest progress next to "your Santa wrapped your gift"
+ * would let a guest work out who their Santa is.
+ */
+export type GiftProgress = Record<GiftStatus, number>;
+
 export type MeView = {
   id: string;
   name: string;
   envelope: "waiting" | "sealed" | "opened";
   /** Only present once they have opened their envelope. */
-  match: { id: string; name: string } | null;
+  match: { id: string; name: string; wishes: Wish[] } | null;
   /** A late change gave them a new match they haven't opened yet. */
   matchChanged: boolean;
+  /** Their own wishlist, which only their Santa can read. */
+  wishes: Wish[];
+  /** Progress on the gift they are giving. */
+  gift: GiftStatus | null;
+  /** Progress on the gift coming to them, without saying who it is from. */
+  santaGift: GiftStatus | null;
 };
 
 export type DrawSummary = { number: number; at: string; commitment: string; style: DrawStyle };
@@ -51,6 +75,8 @@ export type RoomView = {
   isAdmin: boolean;
   draw: DrawSummary | null;
   drawLog: DrawLogEntry[];
+  /** Null before the draw. */
+  giftProgress: GiftProgress | null;
 };
 
 export type AdminView = {

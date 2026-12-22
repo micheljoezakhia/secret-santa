@@ -4,6 +4,7 @@ import { ArrowsClockwiseIcon, CircleNotchIcon, ShuffleIcon, XIcon } from "@phosp
 import { useState } from "react";
 import { WaxSeal } from "@/components/postal/WaxSeal";
 import type { ConfirmRequest } from "@/components/ui/ConfirmModal";
+import { GiftTally } from "@/components/room/GiftTally";
 import { CopyButton } from "@/components/ui/CopyButton";
 import type { AdminAction } from "@/lib/schemas";
 import { initials } from "@/lib/format";
@@ -90,6 +91,7 @@ export function DrawPanel({
             <p className="text-sm text-frost">
               <strong>{opened}</strong> of {players.length} have opened their envelope
             </p>
+            {room.giftProgress ? <GiftTally className="mt-3" progress={room.giftProgress} total={players.length} /> : null}
             <ul className="mt-3 flex flex-wrap gap-2" aria-label="Envelope status">
               {players.map((p) => (
                 <li key={p.id} title={`${p.name}: ${p.opened ? "opened" : "still sealed"}`} className="flex items-center gap-2 rounded-full bg-frost/[0.05] py-1 pl-1 pr-3 text-sm ring-1 ring-frost/10">

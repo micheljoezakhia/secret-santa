@@ -86,4 +86,13 @@ export type AdminView = {
   drawStyle: DrawStyle;
 };
 
+export type MailMessage = { id: string; mine: boolean; text: string; at: string };
+
+export type MailView = {
+  /** Letters with the person you drew (null until you open your envelope). */
+  toGiftee: { name: string; messages: MailMessage[] } | null;
+  /** Letters with your own Secret Santa, who stays anonymous. */
+  fromSanta: { messages: MailMessage[] } | null;
+};
+
 export type ApiError = { error: string };

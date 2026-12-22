@@ -5,7 +5,10 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { api, rememberAdminKey } from "@/lib/api";
+import { datesProblem, formatMoment } from "@/lib/dates";
 import { CURRENCIES, formatBudget } from "@/lib/format";
+import type { RoomDates } from "@/lib/types";
+import { DatesFields } from "./DatesFields";
 import { GuestListEditor } from "./GuestListEditor";
 
 export type Draft = {
@@ -14,9 +17,17 @@ export type Draft = {
   currency: string;
   note: string;
   players: string[];
+  dates: RoomDates;
 };
 
-const initialDraft: Draft = { name: "", budgetAmount: "", currency: "EUR", note: "", players: [] };
+const initialDraft: Draft = {
+  name: "",
+  budgetAmount: "",
+  currency: "EUR",
+  note: "",
+  players: [],
+  dates: { drawAt: null, exchangeAt: null, endsAt: null },
+};
 
 type Step = {
   id: string;
@@ -40,6 +51,19 @@ const steps: Step[] = [
     title: "Write the guest list",
     hint: "Include yourself if you're taking part. You can add more people later.",
     validate: (d) => (d.players.length >= 2 ? null : "Add at least two guests."),
+  },
+  {
+    id: "dates",
+    short: "Dates",
+    title: "Set the dates",
+    hint: "All optional. Guests get a countdown and can add them to their calendar.",
+    validate: (d) => {
+      const now = Date.now();
+      const past = (iso: string | null) => iso != null && Date.parse(iso) < now;
+      if (past(d.dates.drawAt)) return "The automatic draw time is already in the past.";
+      if (past(d.dates.exchangeAt)) return "The gift swap date is already in the past.";
+      return datesProblem(d.dates);
+    },
   },
   {
     id: "seal",
@@ -81,6 +105,7 @@ export function CreateRoom() {
         budget,
         note: draft.note,
         players: draft.players,
+        dates: draft.dates,
       });
       rememberAdminKey(res.code, res.adminKey);
       router.push(`/r/${res.code}/admin?new=1`);
@@ -140,6 +165,8 @@ export function CreateRoom() {
     );
   } else if (step.id === "guests") {
     body = <GuestListEditor names={draft.players} onChange={(players) => set({ players })} />;
+  } else if (step.id === "dates") {
+    body = <DatesFields value={draft.dates} onChange={(dates) => set({ dates })} />;
   } else if (step.id === "seal") {
     body = (
       <div className="grid gap-4 text-frost">
@@ -158,6 +185,22 @@ export function CreateRoom() {
               <SealCheckIcon size={22} className="shrink-0 text-gold" />
               <span>
                 Budget of <strong>{formatBudget(budget)}</strong> per gift
+              </span>
+            </li>
+          ) : null}
+          {draft.dates.exchangeAt ? (
+            <li className="flex gap-3">
+              <SealCheckIcon size={22} className="shrink-0 text-gold" />
+              <span>
+                Gift swap on <strong>{formatMoment(draft.dates.exchangeAt)}</strong>
+              </span>
+            </li>
+          ) : null}
+          {draft.dates.drawAt ? (
+            <li className="flex gap-3">
+              <SealCheckIcon size={22} className="shrink-0 text-gold" />
+              <span>
+                The draw seals itself on <strong>{formatMoment(draft.dates.drawAt)}</strong>
               </span>
             </li>
           ) : null}
@@ -265,6 +308,11 @@ function ParcelPreview({ draft, budgetLabel }: { draft: Draft; budgetLabel: stri
             <p className="text-lg font-bold text-ink">{budgetLabel ?? "None set"}</p>
           </div>
         </div>
+        {draft.dates.exchangeAt ? (
+          <p className="mt-4 font-mono text-[13px] text-ink-dim">
+            Swap: <span className="font-bold text-ink">{formatMoment(draft.dates.exchangeAt)}</span>
+          </p>
+        ) : null}
         {draft.players.length ? (
           <p className="mt-4 text-sm leading-relaxed text-ink-dim">{draft.players.join(", ")}</p>
         ) : (

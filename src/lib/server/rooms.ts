@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { normalizeCode } from "@/lib/codes";
-import type { AdminView, Budget, MeView, PlayerView, RoomView } from "@/lib/types";
+import type { AdminView, Budget, MeView, PlayerView, RoomDates, RoomView } from "@/lib/types";
 import type { DrawStyle } from "./draw-engine";
 import type { DrawLogEntry, DrawRecord } from "./draws";
 import { HttpError } from "./http";
@@ -32,6 +32,7 @@ export type RoomRecord = {
   adminKeyHash: string;
   budget: Budget | null;
   note: string;
+  dates: RoomDates;
   players: PlayerRecord[];
   /** Pairs of player ids who must not draw each other. */
   exclusions: [string, string][];
@@ -43,6 +44,7 @@ export type RoomRecord = {
 /** Fills fields added after a room was created, so older rooms keep working. */
 function normalize(room: RoomRecord): RoomRecord {
   room.exclusions ??= [];
+  room.dates ??= { drawAt: null, exchangeAt: null, endsAt: null };
   room.drawStyle ??= "classic";
   room.draw ??= null;
   room.drawLog ??= [];
@@ -102,6 +104,7 @@ export async function createRoom(input: {
   name: string;
   budget: Budget | null;
   note: string;
+  dates: RoomDates;
   players: string[];
   extra?: (room: RoomRecord) => void;
 }): Promise<{ room: RoomRecord; adminKey: string }> {
@@ -116,6 +119,7 @@ export async function createRoom(input: {
       adminKeyHash: sha256(adminKey),
       budget: input.budget,
       note: input.note,
+      dates: input.dates,
       players: input.players.map(newPlayer),
       exclusions: [],
       drawStyle: "classic",
@@ -251,6 +255,7 @@ export async function roomView(room: RoomRecord): Promise<RoomView> {
     createdAt: room.createdAt,
     budget: room.budget,
     note: room.note,
+    dates: room.dates,
     players: room.players.map((p) => playerView(p, room)),
     me: me ? meView(room, me) : null,
     isAdmin: await isAdmin(room),

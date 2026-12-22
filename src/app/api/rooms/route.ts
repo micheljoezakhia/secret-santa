@@ -12,6 +12,7 @@ export async function POST(req: Request) {
       name: body.name,
       budget: body.budget,
       note: body.note.trim(),
+      dates: body.dates,
       players: body.players,
     });
     await setAdminCookie(room.code, adminKey);

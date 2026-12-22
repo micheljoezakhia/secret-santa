@@ -8,7 +8,7 @@ export type ConfirmRequest = {
   body: ReactNode;
   confirmLabel: string;
   danger?: boolean;
-  onConfirm: () => Promise<void> | void;
+  onConfirm: () => Promise<unknown> | void;
 };
 
 export function ConfirmModal({ request, onClose }: { request: ConfirmRequest | null; onClose: () => void }) {

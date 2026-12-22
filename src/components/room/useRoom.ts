@@ -44,5 +44,7 @@ export function useRoom(code: string, pollMs = 15000) {
     };
   }, [reload, pollMs]);
 
-  return { state, reload };
+  const setView = useCallback((view: RoomView) => setState({ status: "ready", view }), []);
+
+  return { state, reload, setView };
 }

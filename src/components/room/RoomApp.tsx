@@ -13,7 +13,7 @@ import { useRoom } from "./useRoom";
 import { WhoAreYou } from "./WhoAreYou";
 
 export function RoomApp({ code }: { code: string }) {
-  const { state, reload } = useRoom(code);
+  const { state, reload, setView } = useRoom(code);
 
   if (state.status === "loading") return <RoomSkeleton />;
 
@@ -75,7 +75,7 @@ export function RoomApp({ code }: { code: string }) {
           </Link>
         ) : null}
 
-        {view.me ? <PlayerHome view={view} /> : <WhoAreYou view={view} onEntered={() => void reload()} />}
+        {view.me ? <PlayerHome view={view} onView={setView} /> : <WhoAreYou view={view} onEntered={() => void reload()} />}
       </main>
     </>
   );
@@ -103,21 +103,44 @@ function RoomTitle({ view }: { view: RoomView }) {
   );
 }
 
-function PlayerHome({ view }: { view: RoomView }) {
+function PlayerHome({ view, onView }: { view: RoomView; onView: (v: RoomView) => void }) {
   const me = view.me!;
   const joined = view.players.filter((p) => p.claimed).length;
+  const budget = formatBudget(view.budget);
+  const waiting = me.envelope === "waiting";
+
   return (
     <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_380px] lg:gap-14">
       <section>
         <h2 className="display text-[clamp(2.2rem,5vw,3.2rem)] text-frost">Hi {me.name}</h2>
+        {me.matchChanged ? (
+          <p className="mt-3 max-w-[52ch] rounded-xl bg-gold/10 px-4 py-3 text-frost ring-1 ring-gold/30">
+            The guest list changed after the draw, so you have a new envelope. Open it to see who you&apos;re shopping for now.
+          </p>
+        ) : null}
         <div className="mt-8">
           <SealedEnvelope
+            key={view.draw?.commitment ?? "waiting"}
             addressee={`For ${me.name}`}
-            subline={`Room ${view.code}`}
-            disabled
-            hint={<p className="text-frost-dim">Your envelope gets sealed when the organizer runs the draw.</p>}
+            subline={view.draw ? `Draw No. ${view.draw.number}` : `Room ${view.code}`}
+            sealMark={me.name.trim()[0]?.toUpperCase() ?? "S"}
+            disabled={waiting}
+            initiallyOpen={me.envelope === "opened"}
+            hint={waiting ? <p className="text-frost-dim">Your envelope gets sealed when the organizer runs the draw.</p> : undefined}
             corner={<Stamp className="w-[64px] rotate-[5deg]" icon={<TreeEvergreenIcon size={18} weight="fill" />} value="25" />}
-            letter={null}
+            onOpen={async () => {
+              const next = await api<RoomView>(`/api/rooms/${view.code}/me`, { action: "open" });
+              onView(next);
+              return true;
+            }}
+            letter={
+              <div className="flex h-full flex-col items-center px-4 pt-[7%] text-center">
+                <p className="label text-[10px] text-ink-dim">{view.name}</p>
+                <p className="mt-2 text-sm text-ink-dim">You are the Secret Santa for</p>
+                <p className="script mt-1 max-w-full truncate text-[clamp(28px,7.5vw,44px)] leading-[1.4] text-wax">{me.match?.name ?? ""}</p>
+                <p className="mt-1 text-xs text-ink-dim">{budget ? `Spend about ${budget}. ` : ""}Keep it secret.</p>
+              </div>
+            }
           />
         </div>
       </section>
@@ -134,7 +157,9 @@ function PlayerHome({ view }: { view: RoomView }) {
                 {p.name}
                 {p.id === me.id ? <span className="ml-2 text-xs text-gold">you</span> : null}
               </span>
-              <span className={`text-xs ${p.claimed ? "text-frost-dim" : "text-frost-dim/60"}`}>{p.claimed ? "Joined" : "Not yet"}</span>
+              <span className="text-xs text-frost-dim">
+                {view.draw ? (p.opened ? "Opened" : p.claimed ? "Sealed" : "Not joined") : p.claimed ? "Joined" : "Not yet"}
+              </span>
             </li>
           ))}
         </ul>

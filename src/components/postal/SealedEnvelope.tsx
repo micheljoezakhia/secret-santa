@@ -31,6 +31,10 @@ type SealedEnvelopeProps = {
   holdMs?: number;
   /** Decoration on the bottom-right of the envelope, e.g. a stamp. */
   corner?: ReactNode;
+  /** Shows the seal but doesn't let it break yet (e.g. before the draw). */
+  disabled?: boolean;
+  /** Replaces the "press and hold" hint under the envelope. */
+  hint?: ReactNode;
   className?: string;
 };
 
@@ -51,6 +55,8 @@ export function SealedEnvelope({
   initiallyOpen = false,
   holdMs = 1100,
   corner,
+  disabled = false,
+  hint,
   className = "",
 }: SealedEnvelopeProps) {
   const reduce = useReducedMotion();
@@ -105,7 +111,7 @@ export function SealedEnvelope({
   };
 
   const press = () => {
-    if (phaseRef.current !== "closed") return;
+    if (disabled || phaseRef.current !== "closed") return;
     setError(null);
     anim.current?.stop();
     const remaining = (holdMs / 1000) * (1 - progress.get());
@@ -217,8 +223,9 @@ export function SealedEnvelope({
             {phase === "closed" ? (
               <motion.button
                 type="button"
-                aria-label="Press and hold to break the seal"
-                className="absolute left-1/2 top-[57%] z-40 grid size-[104px] -translate-x-1/2 -translate-y-1/2 cursor-pointer touch-none select-none place-items-center rounded-full [-webkit-touch-callout:none]"
+                aria-label={disabled ? "Sealed until the draw" : "Press and hold to break the seal"}
+                aria-disabled={disabled || undefined}
+                className={`${disabled ? "cursor-default saturate-[0.65]" : "cursor-pointer"} absolute left-1/2 top-[57%] z-40 grid size-[104px] -translate-x-1/2 -translate-y-1/2 touch-none select-none place-items-center rounded-full [-webkit-touch-callout:none]`}
                 style={{ scale: sealScale, rotate: sealRotate }}
                 onPointerDown={(e) => {
                   try {
@@ -284,9 +291,11 @@ export function SealedEnvelope({
         {error ? (
           <p className="text-wax-light">{error}</p>
         ) : phase === "closed" ? (
-          <p className="text-frost-dim">
-            Press and hold the seal <span className="text-frost-dim/70">(or hold Space)</span>
-          </p>
+          hint ?? (
+            <p className="text-frost-dim">
+              Press and hold the seal <span className="text-frost-dim/70">(or hold Space)</span>
+            </p>
+          )
         ) : phase === "cracking" ? (
           <p className="text-frost-dim">Breaking the seal…</p>
         ) : null}

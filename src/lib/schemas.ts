@@ -1,0 +1,49 @@
+import { z } from "zod";
+
+export const nameSchema = z
+  .string()
+  .transform((s) => s.replace(/\s+/g, " ").trim())
+  .pipe(z.string().min(1, "Every guest needs a name.").max(40, "Names can be up to 40 characters."));
+
+export const roomNameSchema = z
+  .string()
+  .transform((s) => s.replace(/\s+/g, " ").trim())
+  .pipe(z.string().min(1, "Give the room a name.").max(60, "Room names can be up to 60 characters."));
+
+export const budgetSchema = z
+  .object({
+    amount: z.number().min(0).max(100000),
+    currency: z.string().trim().min(1).max(4),
+  })
+  .nullable();
+
+export const pinSchema = z.string().regex(/^\d{4,8}$/, "PINs are 4 to 8 digits.");
+
+export const createRoomSchema = z.object({
+  name: roomNameSchema,
+  budget: budgetSchema.default(null),
+  note: z.string().max(400).default(""),
+  players: z.array(nameSchema).min(2, "Add at least two guests.").max(60, "A room can hold up to 60 guests."),
+});
+
+export const enterSchema = z.object({
+  playerId: z.string().min(1).max(40),
+  pin: pinSchema,
+});
+
+export const adminSessionSchema = z.object({ key: z.string().min(10).max(100) });
+
+export const adminActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("addPlayers"), names: z.array(nameSchema).min(1).max(60) }),
+  z.object({ action: z.literal("renamePlayer"), playerId: z.string(), name: nameSchema }),
+  z.object({ action: z.literal("removePlayer"), playerId: z.string() }),
+  z.object({ action: z.literal("resetPin"), playerId: z.string() }),
+  z.object({
+    action: z.literal("updateRoom"),
+    name: roomNameSchema,
+    budget: budgetSchema,
+    note: z.string().max(400),
+  }),
+]);
+
+export type AdminAction = z.infer<typeof adminActionSchema>;

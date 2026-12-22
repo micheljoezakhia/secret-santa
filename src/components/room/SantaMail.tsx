@@ -104,7 +104,7 @@ export function SantaMail({ view }: { view: RoomView }) {
   const gifteeName = mail?.toGiftee?.name ?? view.me.match?.name ?? null;
   const tabs: { id: Thread; label: string; disabled: boolean }[] = [
     { id: "giftee", label: gifteeName ? `To ${gifteeName}` : "To your giftee", disabled: !view.me.match },
-    { id: "santa", label: "Your Santa", disabled: false },
+    { id: "santa", label: mail?.fromSanta?.name ? `Santa: ${mail.fromSanta.name}` : "Your Santa", disabled: false },
   ];
 
   const empty =
@@ -171,7 +171,7 @@ export function SantaMail({ view }: { view: RoomView }) {
                     }
                   >
                     {!m.mine ? (
-                      <p className="label text-[10px] text-wax-deep">{thread === "santa" ? "Your Secret Santa" : gifteeName}</p>
+                      <p className="label text-[10px] text-wax-deep">{thread === "santa" ? (mail?.fromSanta?.name ?? "Your Secret Santa") : gifteeName}</p>
                     ) : null}
                     <p className="whitespace-pre-wrap break-words leading-relaxed">{m.text}</p>
                   </div>

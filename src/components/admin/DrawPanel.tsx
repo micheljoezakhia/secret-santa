@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowsClockwiseIcon, CircleNotchIcon, ShuffleIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, CircleNotchIcon, ConfettiIcon, ShuffleIcon, XIcon } from "@phosphor-icons/react";
+import Link from "next/link";
 import { useState } from "react";
 import { WaxSeal } from "@/components/postal/WaxSeal";
 import type { ConfirmRequest } from "@/components/ui/ConfirmModal";
@@ -52,6 +53,7 @@ export function DrawPanel({
             <p className="mt-1 text-frost-dim">
               Draw No. {room.draw.number} sealed {dateTime(room.draw.at)}
               {room.draw.style === "circle" ? ", one big circle" : ""}
+              {room.reveal ? `. Revealed ${dateTime(room.reveal.at)}.` : ""}
             </p>
           ) : (
             <p className="mt-1 max-w-[52ch] text-frost-dim">
@@ -61,27 +63,54 @@ export function DrawPanel({
             </p>
           )}
         </div>
-        {room.draw ? (
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() =>
-              confirm({
-                title: "Redraw everyone?",
-                body: (
-                  <>
-                    Every guest gets a new envelope and anyone who already opened theirs will need to open the new one. Nobody keeps the same giftee as in this draw.
-                  </>
-                ),
-                confirmLabel: "Redraw",
-                danger: true,
-                onConfirm: () => void runDraw(),
-              })
-            }
-          >
-            <ArrowsClockwiseIcon size={18} />
-            Redraw
-          </button>
+        {room.reveal ? (
+          <Link href={`/r/${room.code}`} className="btn btn-ghost">
+            <ConfettiIcon size={18} />
+            See the reveal
+          </Link>
+        ) : room.draw ? (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() =>
+                confirm({
+                  title: "Reveal everything now?",
+                  body: (
+                    <>
+                      Everyone will see who had who and whose guess was right. Guesses lock and the draw can&apos;t change after this.
+                      {room.dates.endsAt ? <> Otherwise it happens by itself on {dateTime(room.dates.endsAt)}.</> : null}
+                    </>
+                  ),
+                  confirmLabel: "Reveal now",
+                  onConfirm: () => act({ action: "reveal" }),
+                })
+              }
+            >
+              <ConfettiIcon size={18} />
+              Reveal now
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() =>
+                confirm({
+                  title: "Redraw everyone?",
+                  body: (
+                    <>
+                      Every guest gets a new envelope and anyone who already opened theirs will need to open the new one. Nobody keeps the same giftee as in this draw.
+                    </>
+                  ),
+                  confirmLabel: "Redraw",
+                  danger: true,
+                  onConfirm: () => void runDraw(),
+                })
+              }
+            >
+              <ArrowsClockwiseIcon size={18} />
+              Redraw
+            </button>
+          </div>
         ) : null}
       </div>
 
@@ -123,7 +152,7 @@ export function DrawPanel({
         </div>
       )}
 
-      <RulesEditor data={data} act={act} drawn={!!room.draw} />
+      {room.reveal ? null : <RulesEditor data={data} act={act} drawn={!!room.draw} />}
 
       {room.drawLog.length > 1 ? (
         <details className="mt-6 border-t border-frost/10 pt-5">

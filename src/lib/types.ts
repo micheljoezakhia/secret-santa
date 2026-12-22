@@ -58,6 +58,18 @@ export type MeView = {
   gift: GiftStatus | null;
   /** Progress on the gift coming to them, without saying who it is from. */
   santaGift: GiftStatus | null;
+  /** Player id of the guest they think is their Santa. */
+  guess: string | null;
+};
+
+/** Everything that becomes public once Secret Santa ends. */
+export type RevealView = {
+  at: string;
+  /** The secret salt, so anyone can recompute the draw fingerprint. */
+  salt: string;
+  /** [giverId, receiverId] */
+  pairs: [string, string][];
+  guesses: { playerId: string; guessId: string; correct: boolean }[];
 };
 
 export type DrawSummary = { number: number; at: string; commitment: string; style: DrawStyle };
@@ -77,6 +89,8 @@ export type RoomView = {
   drawLog: DrawLogEntry[];
   /** Null before the draw. */
   giftProgress: GiftProgress | null;
+  /** Null until Secret Santa ends (end date passed or the organizer revealed early). */
+  reveal: RevealView | null;
 };
 
 export type AdminView = {
@@ -92,7 +106,7 @@ export type MailView = {
   /** Letters with the person you drew (null until you open your envelope). */
   toGiftee: { name: string; messages: MailMessage[] } | null;
   /** Letters with your own Secret Santa, who stays anonymous. */
-  fromSanta: { messages: MailMessage[] } | null;
+  fromSanta: { messages: MailMessage[]; /** Only after the reveal. */ name: string | null } | null;
 };
 
 export type ApiError = { error: string };

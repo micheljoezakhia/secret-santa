@@ -90,6 +90,7 @@ export async function performDraw(room: RoomRecord, note: string): Promise<Histo
     p.viewedAt = null;
     p.matchChangedAt = null;
     p.gift = null;
+    p.guess = null;
   }
   return {
     group,
@@ -118,6 +119,9 @@ export function slipIn(room: RoomRecord, newcomerId: string, newcomerName: strin
     changed.matchChangedAt = new Date().toISOString();
     changed.gift = null;
   }
+  // whoever now receives from the newcomer has a new Santa, so their guess no longer applies
+  const newSantaFor = room.players.find((p) => p.id === res.pairs[newcomerId]);
+  if (newSantaFor) newSantaFor.guess = null;
   const d = room.draw;
   room.draw = seal(room, d.number, res.pairs, d.style, d.repeats);
   room.drawLog.push({ number: d.number, at: room.draw.at, commitment: room.draw.commitment, note: `${newcomerName} joined after the draw` });
@@ -136,12 +140,21 @@ export function spliceOut(room: RoomRecord, leavingId: string, leavingName: stri
     changed.matchChangedAt = new Date().toISOString();
     changed.gift = null;
   }
+  // the leaving guest's giftee now has a new Santa; guesses naming the leaver are void
+  for (const p of room.players) {
+    if (p.id === res.pairs[res.changedGiver] || p.guess === leavingId) p.guess = null;
+  }
   const d = room.draw;
   room.draw = seal(room, d.number, res.pairs, d.style, d.repeats);
   room.drawLog.push({ number: d.number, at: room.draw.at, commitment: room.draw.commitment, note: `${leavingName} left after the draw` });
 }
 
 /** True when a scheduled automatic draw is due. */
+/** Secret Santa ends by itself at the end date. */
+export function revealDue(room: RoomRecord, now = Date.now()) {
+  return !room.revealedAt && !!room.draw && !!room.dates.endsAt && Date.parse(room.dates.endsAt) <= now;
+}
+
 export function autoDrawDue(room: RoomRecord, now = Date.now()) {
   return !room.draw && !!room.dates.drawAt && Date.parse(room.dates.drawAt) <= now && room.players.length >= 3;
 }
